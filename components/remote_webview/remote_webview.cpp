@@ -1,6 +1,7 @@
 #include "remote_webview.h"
 #include "remote_webview_config.h"
 #include "esphome/core/log.h"
+#include "esphome/core/version.h"
 
 #include "esp_idf_version.h"
 #include "esp_event.h"
@@ -968,11 +969,21 @@ void RemoteWebView::draw_rgb565_clipped_(int x, int y, int w, int h, int stride,
   if (w <= 0 || h <= 0) return;
 
   const int64_t t0 = esp_timer_get_time();
+// ESPHome 2026.11.0 deprecated the ColorOrder form (PR #20884). Drivers such as mipi_rgb
+// now override only draw_pixels_internal(), so the old form falls back to drawing per
+// pixel into a buffer that is never flushed when the display has no update().
+#if defined(ESPHOME_VERSION_CODE) && ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 0)
+  display_->draw_pixels_at(x, y, w, h, pixels,
+                           esphome::display::COLOR_BITNESS_565,
+                           rgb565_big_endian_,
+                           x_off, y_off, stride - x_off - w);
+#else
   display_->draw_pixels_at(x, y, w, h, pixels,
                            esphome::display::COLOR_ORDER_RGB,
                            esphome::display::COLOR_BITNESS_565,
                            rgb565_big_endian_,
                            x_off, y_off, stride - x_off - w);
+#endif
   ft_draw_us_ += (uint32_t)(esp_timer_get_time() - t0);
 }
 
